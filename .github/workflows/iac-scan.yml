@@ -1,0 +1,34 @@
+name: iac-security
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  checkov-tfsec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install checkov
+        run: pip install checkov
+      - name: Run checkov (SARIF)
+        run: checkov -d terraform -o sarif --output-file-path checkov.sarif || true
+      - name: Upload SARIF (checkov)
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: checkov.sarif
+      - name: tfsec via Docker (SARIF)
+        run: |
+          docker run --rm -v $(pwd)/terraform:/src aquasec/tfsec /src --format sarif > tfsec.sarif || true
+      - name: Upload SARIF (tfsec)
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: tfsec.sarif
